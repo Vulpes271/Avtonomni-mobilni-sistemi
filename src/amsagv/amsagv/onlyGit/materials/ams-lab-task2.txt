@@ -1,0 +1,241 @@
+Task 2:
+Control
+Line Following
+    AGV
+      $ ros2 run amsagv agv
+              geometry_msgs/Twist
+              geometry_msgs/Twist
+              linear.x
+              linear.x ## v_s
+                           v_s
+              angular.z
+              angular.z # w_s
+                         #  w_s
+
+         /cmd_vel                                /agv        /line
+                                                                amsagv_msgs/LineStamped
+                                                                amsagv_msgs/LineStamped
+                                                                line.values
+                                                                line.values ## Raw
+                                                                               Raw sensor
+                                                                                    sensor values
+                                                                                           values
+                                                                line.left #  Left  edge
+                                                                line.left # Left edge
+                                                                line.right
+                                                                line.right ## Right
+                                                                              Right edge
+                                                                                     edge
+                                                                line.heading
+                                                                line.heading ## Gamma
+                                                                                Gamma
+                                                                line.distance
+                                                                line.distance ## Traveled
+                                                                                  Traveled distance
+                                                                                           distance
+
+
+
+                                                        -1                  0                1
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Line Following
+    AGV
+
+
+
+
+                                            lineRight       lineLeft
+                                  -1                    0              1       vMAX=0.3 m/s
+
+
+                                                        vs
+                                            v
+      vvRR=vs+ω
+           =v+ωL/2
+               sL/2
+                                                        ωs
+                                                        ω                  vvLL=vs-ω
+                                                                               =v-ωL/2
+                                                                                    sL/2
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Line Following
+    AGV
+
+                                                 vs
+                                                          vMAX=0.3 m/s
+
+
+
+
+                                            v
+      vvRR=vs+ω
+           =v+ωL/2
+               sL/2
+                                                 ωs
+                                                 ω    vvLL=vs-ω
+                                                          =v-ωL/2
+                                                               sL/2
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Line Following
+    AGV
+      $ ros2 run amsagv agv
+      $ ros2 run amsagv control_line                  geometry_msgs/Twist
+                                                      geometry_msgs/Twist
+                                                      linear.x
+                                                      linear.x ## v_s
+                                                                   v_s
+                                                      angular.z
+                                                      angular.z # w_s
+                                                                 #  w_s
+
+                 /control_line                   /cmd_vel                                   /agv
+
+                                                   /line
+            -1              0             1           amsagv_msgs/LineStamped
+                                                      amsagv_msgs/LineStamped
+                                                      line.values
+                                                      line.values ## Raw
+                                                                      Raw sensor
+                                                                          sensor values
+                                                                                 values
+                                                      line.left #  Left  edge
+                                                      line.left # Left edge
+                                                      line.right
+                                                      line.right ## Right
+                                                                    Right edge
+                                                                           edge
+                                                      line.heading
+                                                      line.heading # Gamma
+                                                                    #  Gamma
+                                                      line.distance
+                                                      line.distance ## Traveled
+                                                                        Traveled distance
+                                                                                 distance
+
+         Implement line following control algorithm in control_line.py
+          def handle_line(msg):
+              print(msg.line.left, msg.line.right) # Use isnan to verify data validity
+
+              #TODO Implement line following control algorithm here ...
+              v, w = 0.0, 0.0
+
+              msg_cmd_vel = Twist() # Velocity commands message
+              msg_cmd_vel.linear.x = v
+              msg_cmd_vel.angular.z = w
+              pub_cmd_vel.publish(msg_cmd_vel) # Publish velocity commands
+
+Autonomous Mobile Systems: Laboratory Practice
+Line Following
+    AGV
+      $ ros2 run amsagv tag_reader
+    Machine
+      $ ros2 run amsagv tag_beep
+                                                      amsagv_msgs/TagStamped
+                                                      amsagv_msgs/TagStamped
+                                                      tag.id
+                                                      tag.id ## ID
+                                                                ID of
+                                                                   of the
+                                                                      the NFC
+                                                                          NFC tag
+                                                                              tag
+
+      /tag_beep                                    /tag                                                            /tag_reader
+
+
+                                                       geometry_msgs/Twist
+                                                       geometry_msgs/Twist
+                                                       linear.x
+                                                       linear.x ## v_s
+                                                                    v_s
+                                                       angular.z
+                                                       angular.z # w_s
+                                                                  #  w_s
+
+             /control_line                       /cmd_vel                                                          /agv
+
+
+                                                   /line
+                                                       amsagv_msgs/LineStamped
+                                                       amsagv_msgs/LineStamped
+                                                       line.values
+                                                       line.values ## Raw
+                                                                       Raw sensor
+                                                                           sensor values
+                                                                                  values
+                                                       line.left #  Left  edge
+                                                       line.left # Left edge
+                                                       line.right
+                                                       line.right ## Right
+                                                                     Right edge
+                                                                            edge
+                                                       line.heading
+                                                       line.heading # Gamma
+                                                                     #  Gamma
+                                                       line.distance
+                                                       line.distance ## Traveled
+                                                                         Traveled distance
+                                                                                  distance
+
+
+
+Autonomous Mobile Systems: Laboratory Practice     Image of NFC tag: Berndo, CC BY-SA 4.0, via Wikimedia Commons
+Control to a Point/Pose
+    AGV
+      $ ros2 run amsagv agv
+    Machine
+      $ ros2 run amsagv control_point_odom
+
+
+
+                                                     geometry_msgs/Twist
+                                                     geometry_msgs/Twist
+                                                     linear.x
+                                                     linear.x ## v_s
+                                                                 v_s
+                                                     angular.z
+                                                     angular.z ## w_s
+                                                                  w_s
+
+           /control_point_odom                   /cmd_vel                                  /agv
+
+
+                                                  /odom
+                                                     nav_msgs/Odometry
+                                                     nav_msgs/Odometry
+                                                     header.stamp
+                                                     header.stamp == node.get_clock().now().to_msg()
+                                                                     node.get_clock().now().to_msg()
+                                                     header.frame_id
+                                                     header.frame_id == ‘odom’
+                                                                        ‘odom’
+                                                     child_frame_id  = ‘agv’
+                                                     child_frame_id = ‘agv’
+                                                     pose.pose
+                                                     pose.pose == ams.pose_to_msg(x,
+                                                                  ams.pose_to_msg(x, y,
+                                                                                     y, phi)
+                                                                                        phi)
+                                                     pose.pose.position.z
+                                                     pose.pose.position.z == gamma
+                                                                             gamma
+
+
+def handle_odometry(msg):
+    x, y, phi = msg_to_pose(msg.pose.pose)                msg_odom.pose.pose = pose_to_msg(x, y, phi)
+    gamma = msg.pose.pose.position.z                      msg_odom.pose.pose.position.z = gamma
+
+Autonomous Mobile Systems: Laboratory Practice
+

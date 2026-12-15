@@ -1,0 +1,20 @@
+/**:
+  ros__parameters:
+    x_ref: 0.5
+    y_ref: 0.5
+    phi_goal: 1.5707963267948966
+    wheelbase: 0.124
+    axis_length: 0.075
+    kv: 0.5
+    k_phi: 1.0
+    k_goal: 1.5
+    kw: 4.0
+    v_max: 0.2
+    w_max: 2.0
+    wheel_max_v: 0.3
+    position_tolerance: 0.05
+    orientation_tolerance: 0.01
+    orientation_w_max: 1.0
+    align_tolerance: 0.12
+    realign_tolerance: 0.7
+    odom_timeout: 0.5

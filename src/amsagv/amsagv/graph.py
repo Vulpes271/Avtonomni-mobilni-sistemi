@@ -167,7 +167,7 @@ class Edge(object):
         if b >= a:
             for i in range(self.p.shape[1]-1):
                 e = self.p[0:2,i+1:i+2] - self.p[0:2,i:i+1]
-                f = sqrt(sum(e**2))
+                f = float(np.linalg.norm(e))
                 s += f
                 if not inside and s >= a:
                     inside = True
@@ -292,7 +292,7 @@ class Edge(object):
                 if d < d_min:
                     d_min = d
                     dd = r - q
-                    phi = atan2(dd[1], dd[0])
+                    phi = atan2(float(dd[1]), float(dd[0]))
                     opt = (name, s + e*f, (c[0], c[1], phi), d)
                 s += f
         return opt
@@ -562,7 +562,7 @@ class Graph(object):
                 m = max(m)
                 for i, e in enumerate(c[0]):
                     d = np.diff(self.det_edges[c[0][i]].p[0:2,[max([0,m-1]),m]])
-                    psi[i] = atan2(d[1], d[0])
+                    psi[i] = atan2(float(d[1, 0]), float(d[0, 0]))
                 for i in range(1, len(psi)):
                     psi[i] = wrap_to_pi(psi[i] - psi[0])
                 psi[0] = 0.0
@@ -598,7 +598,7 @@ class Graph(object):
                 m = max(m)
                 for i, e in enumerate(c[1]):
                     d = np.diff(np.fliplr(self.det_edges[c[1][i]].p)[0:2,[max([0,m-1]),m]])
-                    psi[i] = atan2(d[1], d[0])
+                    psi[i] = atan2(float(d[1, 0]), float(d[0, 0]))
                 for i in range(1, len(psi)):
                     psi[i] = wrap_to_pi(psi[i] - psi[0])
                 psi[0] = 0.0
@@ -743,6 +743,25 @@ class Graph(object):
 
     def snap_to_edge(self, point, filter=None):
         return Edge.snap_to_edge(self.det_edges, point, filter=filter)
+
+    def locate_start(self, point, heading):
+        """Find the directed edge under the front axle, not a nearby tag."""
+        best = None
+        for name, edge in self.det_edges.items():
+            for i in range(edge.p.shape[1] - 1):
+                a, b = edge.p[:2, i], edge.p[:2, i + 1]
+                delta = b - a
+                if np.linalg.norm(delta) < 1e-9:
+                    continue
+                distance = Edge.segment_distance(np.asarray(point), a, b)[0]
+                direction = atan2(float(delta[1]), float(delta[0]))
+                alignment = cos(direction - heading)
+                if alignment < -0.3:
+                    continue
+                score = distance + 0.03 * (1.0 - alignment)
+                if best is None or score < best[0]:
+                    best = (score, int(name.split('-')[0]), name, distance)
+        return best
 
     def draw_path(self, path, c=None):
         for i in range(1, len(path)):

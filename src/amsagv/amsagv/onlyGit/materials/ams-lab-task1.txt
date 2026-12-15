@@ -1,0 +1,74 @@
+Task 1:
+Odometry
+Manual control with keyboard
+    AGV
+      $ ros2 run amsagv agv
+    Machine
+      $ ros2 run teleop_twist_keyboard teleop_twist_keyboard
+                                                            geometry_msgs/Twist
+                                                            geometry_msgs/Twist
+                                                            linear.x
+                                                            linear.x ## v_s
+                                                                        v_s
+                                                            angular.z
+                                                            angular.z ## w_s
+                                                                         w_s
+
+    /teleop_twist_keyboard                       /cmd_vel                         /agv
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Odometry
+    AGV
+                                                               nav_msgs/Odometry
+                                                               nav_msgs/Odometry
+      $ ros2 run amsagv agv                                    header.stamp
+                                                               header.stamp == node.get_clock().now().to_msg()
+                                                                               node.get_clock().now().to_msg()
+                                                               header.frame_id
+                                                               header.frame_id == ‘odom’
+                                                                                  ‘odom’
+                                                               child_frame_id  = ‘agv’
+                                                               child_frame_id = ‘agv’
+                                                               pose.pose
+                                                               pose.pose == ams.pose_to_msg(x,
+                                                                            ams.pose_to_msg(x, y,
+                                                                                               y, phi)
+                                                                                                  phi)
+
+                             /agv                    /odom
+
+
+         Edit the file agv.py (in ~/ros/src/amsagv/amsagv/)
+             Implement odometry algorithm
+
+              robot.readSensors() # Read sensors
+              enc_left, enc_right, enc_heading = robot.getEncoders() # Get encoders
+
+              #TODO Implement odometry here ...
+
+              msg_odom.pose.pose = pose_to_msg(x, y, phi) # Odometry message
+              pub_odom.publish(msg_odom) # Publish odometry message
+
+              msg_line.line.heading = gamma # Heading
+              msg_line.line.distance = fd # Total travelled distance
+              pub_line.publish(msg_line) # Publish line-sensor message
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Odometry – Verification
+    Machine
+      $ ros2 run amsagv set_odom_frame
+       Run Rviz
+         $ ros2 launch amsagv rviz.launch.xml
+            Use the tool 2D Pose Estimate to define initial pose of the odom frame
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+

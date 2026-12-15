@@ -1,0 +1,5 @@
+[INFO] [1797346169.516719013] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797346169.516776332] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[INFO] [1797346169.527532049] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797346178.183811689] [matic.rviz]: Message Filter dropping message: frame 'matic/odom' at time 1797346168.156 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797346302.534126774] [rclcpp]: signal_handler(signum=2)

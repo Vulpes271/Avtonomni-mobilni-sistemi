@@ -1,0 +1,35 @@
+[0.598s] Invoking command in '/home/teamc3/ros/build/amsagv': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/teamc3/ros/build/amsagv/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/teamc3/ros/install/amsagv/lib/python3.14/site-packages:/home/teamc3/ros/install/amsagv_msgs/lib/python3.14/site-packages:/home/teamc3/ros/build/amsagv:/home/teamc3/ros/install/amsagv/lib/python3.14/site-packages:/opt/ros/lyrical/opt/gz_math_vendor/lib/python:/opt/ros/lyrical/lib/python3.14/site-packages /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/teamc3/ros/build/amsagv/build --no-deps symlink_data
+[0.746s] running develop
+[0.826s] running egg_info
+[0.833s] writing amsagv.egg-info/PKG-INFO
+[0.834s] writing dependency_links to amsagv.egg-info/dependency_links.txt
+[0.834s] writing entry points to amsagv.egg-info/entry_points.txt
+[0.834s] writing requirements to amsagv.egg-info/requires.txt
+[0.834s] writing top-level names to amsagv.egg-info/top_level.txt
+[0.850s] reading manifest file 'amsagv.egg-info/SOURCES.txt'
+[0.851s] writing manifest file 'amsagv.egg-info/SOURCES.txt'
+[0.859s] running build_ext
+[0.859s] Creating /home/teamc3/ros/install/amsagv/lib/python3.14/site-packages/amsagv.egg-link (link to .)
+[0.860s] Installing agv script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing control_line script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing control_point script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing control_point_odom script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing display script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing front script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing localisation script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing localisation_gps script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing path_converter script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing path_planning script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing set_odom_frame script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing tag_beep script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing tag_converter script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing tag_reader script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] Installing tags_converters script to /home/teamc3/ros/install/amsagv/lib/amsagv
+[0.860s] 
+[0.860s] Installed /home/teamc3/ros/build/amsagv
+[0.860s] running symlink_data
+[0.861s] symbolically linking /home/teamc3/ros/build/amsagv/launch/navigation.launch.py -> /home/teamc3/ros/install/amsagv/share/amsagv/launch
+[0.861s] creating /home/teamc3/ros/install/amsagv/share/amsagv/config
+[0.861s] symbolically linking /home/teamc3/ros/build/amsagv/config/navigation.yaml -> /home/teamc3/ros/install/amsagv/share/amsagv/config
+[0.861s] symbolically linking /home/teamc3/ros/build/amsagv/rviz/navigation.rviz -> /home/teamc3/ros/install/amsagv/share/amsagv/rviz
+[0.881s] Invoked command in '/home/teamc3/ros/build/amsagv' returned '0': DEBUGINFOD_URLS=https://debuginfod.ubuntu.com PYTHONPATH=/home/teamc3/ros/build/amsagv/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/teamc3/ros/install/amsagv/lib/python3.14/site-packages:/home/teamc3/ros/install/amsagv_msgs/lib/python3.14/site-packages:/home/teamc3/ros/build/amsagv:/home/teamc3/ros/install/amsagv/lib/python3.14/site-packages:/opt/ros/lyrical/opt/gz_math_vendor/lib/python:/opt/ros/lyrical/lib/python3.14/site-packages /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py develop --editable --build-directory /home/teamc3/ros/build/amsagv/build --no-deps symlink_data

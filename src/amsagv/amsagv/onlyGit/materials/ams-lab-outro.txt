@@ -1,0 +1,45 @@
+Conclusion:
+Presentations
+Requirements
+       Odometry [required]
+           Visualization in RViz
+       Path planning [required]
+           Optimum (shortest) path between any start and goal tag
+           Visualization in display GUI or Rviz
+           Calculation of the shortest path whenever start and goal tags are selected in display GUI
+            (without restarting any of the programs, without program errors)
+       Line following [required]
+           Control for following left and right line edge (and also for special cases) [optional]
+           Bump-less control switching (drive along the middle of the line)
+           Path following based on a list of actions
+               The AGV must stop when the last tag is reached (without program errors)
+               After the goal tag is reached and a new list of actions is given (through display GUI), the AGV should follow the
+                new path without restarting any of the programs
+       Control to a point/pose [optional, for higher grades]
+           With switching from line following to control to a point/pose [optional]
+       Online localization of the AGV [optional, for the highest grades only]
+           Visualization in Rviz
+           Integration of estimated pose into the other programs [optional]
+Autonomous Mobile Systems: Laboratory Practice
+Presentations
+     Submission of the code
+          Deadline: January 8th
+          Functioning source code with in-code comments
+          Submit modified files (from the scripts folder) in a single compressed folder to eFE:
+              agv.py
+              PathPlanning.py
+              control_line.py
+              control_point_odom.py
+              localisation.py
+              etc.
+     Presentations
+          In the last session of the laboratory practice: January 11th/12th/13th
+          Live demonstration of autonomous driving of your AGV (no slides are required)
+          Evaluation of performance of your algorithms
+          Questions about the algorithms that you have implemented
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+

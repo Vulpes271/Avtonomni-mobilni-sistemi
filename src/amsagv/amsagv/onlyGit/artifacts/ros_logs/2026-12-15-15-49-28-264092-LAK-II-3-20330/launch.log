@@ -1,0 +1,25 @@
+1797346168.2646997 [INFO] [launch]: All log files can be found below /home/teamc3/ros/src/amsagv/amsagv/onlyGit/artifacts/ros_logs/2026-12-15-15-49-28-264092-LAK-II-3-20330
+1797346168.2647760 [INFO] [launch]: Default logging verbosity is set to INFO
+1797346168.3899925 [INFO] [path_planning-1]: process started with pid [20347]
+1797346168.3900855 [INFO] [display-2]: process started with pid [20348]
+1797346168.3901212 [INFO] [control_line-3]: process started with pid [20349]
+1797346168.3901479 [INFO] [robot_state_publisher-4]: process started with pid [20350]
+1797346168.3901701 [INFO] [rviz2-5]: process started with pid [20351]
+1797346168.4170065 [robot_state_publisher-4] [INFO] [1797346168.416815941] [matic.world_model]: Robot initialized
+1797346169.5169020 [rviz2-5] [INFO] [1797346169.516719013] [rviz2]: Stereo is NOT SUPPORTED
+1797346169.5171006 [rviz2-5] [INFO] [1797346169.516776332] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+1797346169.5276921 [rviz2-5] [INFO] [1797346169.527532049] [rviz2]: Stereo is NOT SUPPORTED
+1797346178.1839559 [rviz2-5] [INFO] [1797346178.183811689] [matic.rviz]: Message Filter dropping message: frame 'matic/odom' at time 1797346168.156 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+1797346302.5322981 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+1797346302.5339007 [INFO] [rviz2-5]: sending signal 'SIGINT' to process[rviz2-5]
+1797346302.5341315 [INFO] [robot_state_publisher-4]: sending signal 'SIGINT' to process[robot_state_publisher-4]
+1797346302.5343165 [INFO] [control_line-3]: sending signal 'SIGINT' to process[control_line-3]
+1797346302.5344718 [INFO] [display-2]: sending signal 'SIGINT' to process[display-2]
+1797346302.5346327 [INFO] [path_planning-1]: sending signal 'SIGINT' to process[path_planning-1]
+1797346302.5347178 [rviz2-5] [INFO] [1797346302.534126774] [rclcpp]: signal_handler(signum=2)
+1797346302.5347807 [robot_state_publisher-4] [INFO] [1797346302.534438355] [rclcpp]: signal_handler(signum=2)
+1797346302.5595310 [INFO] [robot_state_publisher-4]: process has finished cleanly [pid 20350]
+1797346302.5901139 [INFO] [control_line-3]: process has finished cleanly [pid 20349]
+1797346302.6045384 [INFO] [path_planning-1]: process has finished cleanly [pid 20347]
+1797346302.6161308 [INFO] [rviz2-5]: process has finished cleanly [pid 20351]
+1797346302.7252445 [INFO] [display-2]: process has finished cleanly [pid 20348]

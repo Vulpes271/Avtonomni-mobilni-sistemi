@@ -9,7 +9,7 @@ njeno kotno hitrost v prostoru (razlika hitrosti pogonskih koles).
 Pri v=0 se obraca sprednja os, ne sasija.
 
 Uporabljen je model zadnje referencne osi iz graph.py: medosna razdalja
-0.124 m. Cilj x_ref, y_ref, phi_goal je podan v koordinatah teme odom.
+0.1207 m (kalibracija robota matic). Cilj x_ref, y_ref, phi_goal je podan v koordinatah teme odom.
 Polozaj in orientacijo uravnava hkrati med priblizevanjem. Ce je robot
 ze ob zacetku v polozajni toleranci, orientacijo popravi z voznjo
 precno postavljene sprednje osi okoli zadnje referencne tocke.
@@ -35,7 +35,7 @@ class PointController:
         'x_ref': 0.3,
         'y_ref': 0.4,
         'phi_goal': pi / -1.0,
-        'wheelbase': 0.124,
+        'wheelbase': 0.1207,
         'axis_length': 0.075,
         'kv': 0.5,
         'k_phi': 1.0,

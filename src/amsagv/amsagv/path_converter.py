@@ -12,18 +12,18 @@ from amsagv.graph import Graph
 
 def main():
     def handle_path(msg):
+        msg_path = Path()
+        msg_path.header.frame_id = param_world_frame_id
+        msg_path.header.stamp = node.get_clock().now().to_msg()
         if len(msg.tags):
             path = [x.tag.id for x in msg.tags]
             p = g.get_path(path)
-            msg_path = Path()
-            msg_path.header.frame_id = param_world_frame_id
-            msg_path.header.stamp = node.get_clock().now().to_msg()
-            for i in range(p.shape[1]):
+            for i in range(p.shape[1] if p is not None else 0):
                 pose = PoseStamped()
                 pose.pose.position.x = float(p[0,i])
                 pose.pose.position.y = float(p[1,i])
                 msg_path.poses.append(pose)
-            pub_path.publish(msg_path)
+        pub_path.publish(msg_path)
 
 
 

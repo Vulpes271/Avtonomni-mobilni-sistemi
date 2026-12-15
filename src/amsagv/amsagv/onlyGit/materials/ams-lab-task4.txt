@@ -1,0 +1,138 @@
+Task 4:
+Localization
+Localization
+     Odometry
+     GPS (virtual)
+          Sensor is mounted in the middle of the ArUco marker on the main body of the
+           AGV (red dot in the image)
+     Extended Kalman Filter (EKF)
+          Prediction
+
+
+
+          Correction
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Localization
+       Odometry model
+         x (k )=f (x (k−1) ,u (k−1) , w (k−1))
+
+
+                         [ ]                                                                                                    [                                   ]
+                         x (k )
+                                                     [        ]                     [                ]
+                                                                                                                                     σ 2w            σ w ,w
+                 x( k )= y (k )            u( k )= Δ d (k )           w(k )= w Δ d (k) ∈ℵ(0 , Q)
+                                                                                                                      T
+                                                                                                         Q=E {w (k) w (k ) }=              Δd          Δd       γ
+
+
+                                                    γ (k )                   w γ (k )                                               σ w ,w            σ2w
+                         φ (k )                                                                                                        γ        Δd          γ
+
+
+
+
+         x (k )=x (k−1)+(Δ d (k −1)+w Δ d ( k−1))cos ( γ (k−1)+ w γ (k −1)) cos φ (k −1)
+         y (k )= y (k −1)+(Δ d (k−1)+ w Δ d (k −1))cos ( γ (k −1)+w γ (k−1))sin φ (k−1)
+                                                     sin( γ (k−1)+ w γ (k −1))
+         φ (k )= φ (k −1)+(Δ d (k −1)+ w Δ d (k −1))
+                                                                D
+       GPS sensor model
+
+         z (k )=h (x (k ), v (k ))
+
+
+                         [ ]
+                z (k )= x m (k )
+                        y m (k )              [ ]
+                                      v (k )= v x (k) ∈ℵ(0 , R)
+                                              v y (k )
+
+
+                                                         T
+                                         R=E { v (k) v (k )}=
+                                                                  [
+                                                               σ 2v
+                                                              σv ,v   y
+                                                                          x
+
+
+
+                                                                              x
+                                                                                  σ v ,v
+                                                                                     x
+
+
+                                                                                   σ 2v  y
+                                                                                             y
+
+                                                                                                 ]
+         x m (k )=x (k )+ M cos φ ( k )+ v x (k )
+         y m (k )= y (k )+ M sin φ (k )+ v y ( k )
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Localization
+      AGV
+        $ ros2 run amsagv agv
+      Machine/AGV
+        $ ros2 run amsagv localisation_gps
+                                          geometry_msgs/PointStamped
+                                          geometry_msgs/PointStamped
+                                          header.stamp
+                                          header.stamp ## Time
+                                                          Time of
+                                                               of measurement
+                                                                  measurement
+                                          header.frame_id  = ‘world’
+                                          header.frame_id = ‘world’
+                                          point.x
+                                          point.x
+                                          point.y
+                                          point.y
+
+            /gps_sim                       /gps
+
+
+
+                                                                    /localisation   /estimate
+
+        /agv                      /odom
+                             nav_msgs/Odometry
+                             nav_msgs/Odometry
+                             header.stamp
+                             header.stamp == rospy.Time.now()
+                                             rospy.Time.now()
+                             header.frame_id
+                             header.frame_id == ‘odom’
+                                                ‘odom’
+                             child_frame_id
+                             child_frame_id == ‘agv’
+                                               ‘agv’
+                             pose.pose
+                             pose.pose == ams.pose_to_msg(x,
+                                          ams.pose_to_msg(x, y,
+                                                              y, phi)
+                                                                 phi)
+                             pose.pose.position.z  = gamma
+                             pose.pose.position.z = gamma
+                             twist.twist.linear.x
+                             twist.twist.linear.x == delta_d
+                                                     delta_d
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Localization
+      Rviz
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+

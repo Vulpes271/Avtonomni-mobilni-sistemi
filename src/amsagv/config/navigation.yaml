@@ -1,0 +1,35 @@
+/**/localisation:
+  ros__parameters:
+    wheelbase: 0.1207
+    marker_offset: [0.0301, 0.0]
+    reader_offset: 0.06
+    use_line_distance: true
+    use_gps: true
+    use_tags: false
+    initialize_from_vision: true
+    publish_odom_tf: true
+    distance_std: 0.00002
+    distance_noise_scale: 0.05
+    steering_std: 0.015
+    gps_covariance: [0.0016, 0.0, 0.0, 0.0016]
+    initial_covariance: [0.0025, 0.0, 0.0, 0.0, 0.0025, 0.0, 0.0, 0.0, 0.0225]
+    tag_covariance: [0.0004, 0.0, 0.0, 0.0, 0.0004, 0.0, 0.0, 0.0, 0.0225]
+    innovation_gate: 13.82
+    max_delta_distance: 0.05
+    max_gps_age: 2.0
+/**/control_line:
+  ros__parameters:
+    kp: 1.5
+    ki: 0.0
+    kd: 0.02
+    v_ref: 0.15
+    v_min: 0.03
+    w_max: 2.0
+    v_accel: 0.5
+    w_slew_rate: 8.0
+    d_filter_tau: 0.06
+    integral_limit: 0.5
+    turn_slowdown: 1.0
+    line_timeout: 0.3
+    offset_left: 0.445
+    offset_right: 0.355

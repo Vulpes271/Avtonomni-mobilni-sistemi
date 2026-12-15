@@ -1,0 +1,121 @@
+Task 3:
+Path Planning
+Path Planning
+    Shortest path
+    Dijkstra’s algorithm
+    A*
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Path Planning
+    Machine
+       Implement the planning algorithm in Planning.py
+      $ ros2 run amsagv path_planning
+      $ ros2 run amsagv display
+             Right-click: Select start tag
+             Left-click: Select goal tag and publish start and goal tags (if start tag is set)
+
+                                                        amsagv_msgs/TagsStamped
+                                                        amsagv_msgs/TagsStamped
+                                                        tags[0].tag.id
+                                                        tags[0].tag.id ## Start
+                                                                          Start tag
+                                                                                 tag ID
+                                                                                     ID
+                                                        tags[1].tag.id
+                                                        tags[1].tag.id ## Goal
+                                                                          Goal tag
+                                                                                tag ID
+                                                                                    ID
+
+                         /display                     /start_goal_tag                             /path_planning
+
+
+
+                                                                    /path_tags
+                                                                              amsagv_msgs/TagsStamped
+                                                                              amsagv_msgs/TagsStamped
+                                                                              tags
+                                                                              tags ## List
+                                                                                      List of
+                                                                                           of path
+                                                                                              path tags
+                                                                                                   tags
+
+
+
+
+                                                                   amsagv_msgs/ActionsStamped
+                                                                   amsagv_msgs/ActionsStamped
+                                                                   actions
+                                                                   actions ## List
+                                                                              List of
+                                                                                   of actions
+                                                                                      actions
+
+                                                                  /path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Path Following
+    AGV
+      $ ros2 run amsagv tag_reader
+      $ ros2 run amsagv agv
+    Machine
+       Extend control_line.py to enable path following
+      $ ros2 run amsagv control_line
+    amsagv_msgs/ActionsStamped
+    amsagv_msgs/ActionsStamped                       amsagv_msgs/TagStamped
+                                                     amsagv_msgs/TagStamped
+    actions                                          tag.id
+                                                     tag.id ## ID
+                                                               ID of
+                                                                  of the
+                                                                     the NFC
+                                                                         NFC tag
+    actions ## List
+               List of
+                    of actions
+                       actions                                               tag
+
+   /path_actions                                   /tag                                        /tag_reader
+
+                                                     geometry_msgs/Twist
+                                                     geometry_msgs/Twist
+                                                     linear.x
+                                                     linear.x ## v_s
+                                                                  v_s
+                                                     angular.z
+                                                     angular.z # w_s
+                                                                #  w_s
+
+                /control_line                    /cmd_vel                                     /agv
+
+
+                                                                         /line
+from amsagv_msgs.msg import ActionsStamped                                         amsagv_msgs/LineStamped
+                                                                                   amsagv_msgs/LineStamped
+                                                                                   line.values
+                                                                                   line.values ## Raw
+                                                                                                   Raw sensor
+                                                                                                       sensor values
+                                                                                                              values
+def handle_actions(msg):                                                           line.left
+                                                                                   line.left ## Left
+                                                                                                Left edge
+                                                                                                      edge
+    print(msg)                                                                     line.right
+                                                                                   line.right ## Right
+                                                                                                 Right edge
+                                                                                                        edge
+                                                                                   line.heading
+                                                                                   line.heading # Gamma
+                                                                                                 #  Gamma
+node.create_subscription(ActionsStamped, 'path_actions', handle_actions, 1)        line.distance
+                                                                                   line.distance ## Traveled
+                                                                                                     Traveled distance
+                                                                                                              distance
+
+Autonomous Mobile Systems: Laboratory Practice
+

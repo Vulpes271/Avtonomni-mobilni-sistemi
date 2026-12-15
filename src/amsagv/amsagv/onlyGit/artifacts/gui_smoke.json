@@ -1,0 +1,21 @@
+{
+  "requests": [
+    [
+      2,
+      12
+    ],
+    [
+      12,
+      19
+    ]
+  ],
+  "first_path": [
+    2,
+    3,
+    112,
+    12
+  ],
+  "manual_start": true,
+  "resume_from_goal": true,
+  "close_without_recursion": true
+}

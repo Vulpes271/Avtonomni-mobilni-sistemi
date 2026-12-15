@@ -1,0 +1,33 @@
+running develop
+running egg_info
+writing amsagv.egg-info/PKG-INFO
+writing dependency_links to amsagv.egg-info/dependency_links.txt
+writing entry points to amsagv.egg-info/entry_points.txt
+writing requirements to amsagv.egg-info/requires.txt
+writing top-level names to amsagv.egg-info/top_level.txt
+reading manifest file 'amsagv.egg-info/SOURCES.txt'
+writing manifest file 'amsagv.egg-info/SOURCES.txt'
+running build_ext
+Creating /home/teamc3/ros/install/amsagv/lib/python3.14/site-packages/amsagv.egg-link (link to .)
+Installing agv script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing control_line script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing control_point script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing control_point_odom script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing display script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing front script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing localisation script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing localisation_gps script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing path_converter script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing path_planning script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing set_odom_frame script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing tag_beep script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing tag_converter script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing tag_reader script to /home/teamc3/ros/install/amsagv/lib/amsagv
+Installing tags_converters script to /home/teamc3/ros/install/amsagv/lib/amsagv
+
+Installed /home/teamc3/ros/build/amsagv
+running symlink_data
+symbolically linking /home/teamc3/ros/build/amsagv/launch/navigation.launch.py -> /home/teamc3/ros/install/amsagv/share/amsagv/launch
+creating /home/teamc3/ros/install/amsagv/share/amsagv/config
+symbolically linking /home/teamc3/ros/build/amsagv/config/navigation.yaml -> /home/teamc3/ros/install/amsagv/share/amsagv/config
+symbolically linking /home/teamc3/ros/build/amsagv/rviz/navigation.rviz -> /home/teamc3/ros/install/amsagv/share/amsagv/rviz

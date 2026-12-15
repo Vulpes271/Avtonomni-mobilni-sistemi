@@ -20,16 +20,17 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
-from amsagv.ams import Node, qos_event, qos_actions, get_frame_prefix
+from amsagv.ams import Node, qos_event, qos_actions, qos_sensor, get_frame_prefix, msg_to_pose
 from rclpy.time import Time
 from rclpy.qos import QoSProfile, DurabilityPolicy
 import tf2_ros
 from geometry_msgs.msg import TransformStamped
-from amsagv_msgs.msg import TagsStamped, TagStamped
+from amsagv_msgs.msg import TagsStamped, TagStamped, LineStamped
 from nav_msgs.msg import Path
 from geometry_msgs.msg import PoseStamped
 from threading import Event, Thread
 from amsagv.graph import Graph
+from amsagv.world import MTAG
 
 
 
@@ -46,6 +47,8 @@ class AmsMapCanvas(FigureCanvas):
     # (messages and mouse clicks) are handled one after another and are never interrupted
     _path_received = QtCore.pyqtSignal(object)
     _goal_received = QtCore.pyqtSignal(object)
+    _tag_received = QtCore.pyqtSignal(object)
+    _line_received = QtCore.pyqtSignal(object)
     # Signal with a status message about the received path (shown in the status bar)
     status = QtCore.pyqtSignal(str)
 
@@ -63,6 +66,9 @@ class AmsMapCanvas(FigureCanvas):
         self._start_tag = None
         self._goal_tag = None
         self._last_stamp = None
+        self._manual_start = False
+        self._current_tag = None
+        self._gamma = 0.0
 
         FigureCanvas.__init__(self, self._graph.fig)
         self.setParent(parent)
@@ -74,6 +80,8 @@ class AmsMapCanvas(FigureCanvas):
         self._graph.fig.canvas.mpl_connect('button_press_event', self._on_button_press)
         self._path_received.connect(self._handle_path)
         self._goal_received.connect(self._handle_goal)
+        self._tag_received.connect(self._handle_tag)
+        self._line_received.connect(lambda msg: setattr(self, '_gamma', msg.line.heading))
 
         self._tf_buffer = tf2_ros.Buffer()
         self._tf_listener = tf2_ros.TransformListener(self._tf_buffer, node)
@@ -83,7 +91,7 @@ class AmsMapCanvas(FigureCanvas):
         # Name of the world frame
         self._world_frame_id = node.declare_parameter('world_frame_id', 'world').value
         # Name of the robot frame
-        self._robot_frame_id = node.declare_parameter('robot_frame_id', f'{prefix}robot').value
+        self._robot_frame_id = node.declare_parameter('robot_frame_id', f'{prefix}estimate').value
         # Publisher of the start and goal tag ID (the two values are separated by a comma). The message is published when a new goal is set and the start node is known.
         self._pub_start_goal = node.create_publisher(TagsStamped, 'start_goal_tag', qos_event)
         # Publisher of the path.
@@ -92,6 +100,9 @@ class AmsMapCanvas(FigureCanvas):
         self._sub_path_tags = node.create_subscription(TagsStamped, 'path_tags', lambda msg: self._path_received.emit(msg), qos_actions)
         # Subscriber to the goal pose.
         self._sub_goal = node.create_subscription(PoseStamped, 'goal', lambda msg: self._goal_received.emit(msg), 10)
+        self._sub_rviz_goal = node.create_subscription(PoseStamped, 'goal_pose', lambda msg: self._goal_received.emit(msg), qos_event)
+        self._sub_tag = node.create_subscription(TagStamped, 'tag', lambda msg: self._tag_received.emit(msg), qos_event)
+        self._sub_line = node.create_subscription(LineStamped, 'line', lambda msg: self._line_received.emit(msg), qos_sensor)
 
         self.update_canvas()
 
@@ -99,17 +110,28 @@ class AmsMapCanvas(FigureCanvas):
         p = (event.xdata, event.ydata)
         if None not in p:
             if event.button == 1:
-                try:
-                    trans = self._tf_buffer.lookup_transform(self._world_frame_id, self._robot_frame_id, Time())
-                    if self._last_stamp != trans:
-                        ps = (trans.transform.translation.x, trans.transform.translation.y)
-                        best = self._graph.find_closest_node(ps, self._graph.det_tags)
-                        if best is not None:
-                            self._start = best[1]
-                            self._start_tag = best[0]
-                        self._last_stamp = trans.header.stamp
-                except tf2_ros.TransformException:
-                    pass
+                # Manual starts apply to one selection. Once a goal is reached,
+                # its physical RFID identifies the next departure exactly.
+                if not self._manual_start:
+                    if self._current_tag is not None and self._current_tag == self._goal_tag:
+                        self._start_tag = self._current_tag
+                        self._start = self._graph.tags[self._current_tag].p
+                    else:
+                        try:
+                            trans = self._tf_buffer.lookup_transform(self._world_frame_id, self._robot_frame_id, Time())
+                            if self._last_stamp != trans.header.stamp:
+                                x, y, yaw = msg_to_pose(trans)
+                                # det_tags are front-axle positions; EKF is the rear reference.
+                                ps = (x + 0.1207 * np.cos(yaw), y + 0.1207 * np.sin(yaw))
+                                located = self._graph.locate_start(ps, yaw + self._gamma)
+                                best = ((located[1], self._graph.tags[located[1]].p)
+                                        if located is not None else None)
+                                if best is not None:
+                                    self._start = best[1]
+                                    self._start_tag = best[0]
+                                self._last_stamp = trans.header.stamp
+                        except tf2_ros.TransformException:
+                            pass
 
                 best = self._graph.find_closest_node(p, self._graph.tags)
                 if best is not None:
@@ -126,12 +148,14 @@ class AmsMapCanvas(FigureCanvas):
                         tag.tag.id = best[0]
                         msg.tags.append(tag)
                         self._pub_start_goal.publish(msg)
+                        self._manual_start = False
                     self.update_canvas()
             elif event.button == 3:
                 best = self._graph.find_closest_node(p, self._graph.tags)
                 if best is not None:
                     self._start = best[1]
                     self._start_tag = best[0]
+                    self._manual_start = True
                     self.update_canvas()
 
     def update_canvas(self):
@@ -185,8 +209,15 @@ class AmsMapCanvas(FigureCanvas):
             self.update_canvas()
 
     def _handle_goal(self, msg):
+        if msg.header.frame_id not in ('', self._world_frame_id):
+            return
         event = AmsEvent(msg.pose.position.x, msg.pose.position.y)
         self._on_button_press(event)
+
+    def _handle_tag(self, msg):
+        tag = MTAG.get(msg.tag.id)
+        if tag is not None:
+            self._current_tag = tag
 
 
 
@@ -216,7 +247,7 @@ class ApplicationWindow(QtWidgets.QMainWindow):
         self.close()
 
     def closeEvent(self, event):
-        self._on_file_quit()
+        event.accept()
 
 
 

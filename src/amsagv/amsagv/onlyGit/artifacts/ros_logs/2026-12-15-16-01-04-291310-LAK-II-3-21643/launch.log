@@ -1,0 +1,13 @@
+1797346864.2919481 [INFO] [launch]: All log files can be found below /home/teamc3/ros/src/amsagv/amsagv/onlyGit/artifacts/ros_logs/2026-12-15-16-01-04-291310-LAK-II-3-21643
+1797346864.2920308 [INFO] [launch]: Default logging verbosity is set to INFO
+1797346864.4198351 [INFO] [path_planning-1]: process started with pid [21660]
+1797346864.4199545 [INFO] [display-2]: process started with pid [21661]
+1797346864.4199998 [INFO] [control_line-3]: process started with pid [21662]
+1797346864.4200299 [INFO] [robot_state_publisher-4]: process started with pid [21663]
+1797346864.4200552 [INFO] [rviz2-5]: process started with pid [21664]
+1797346864.4483688 [robot_state_publisher-4] [INFO] [1797346864.448157470] [matic.world_model]: Robot initialized
+1797346865.5476346 [rviz2-5] [INFO] [1797346865.547380945] [rviz2]: Stereo is NOT SUPPORTED
+1797346865.5477397 [rviz2-5] [INFO] [1797346865.547437771] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+1797346865.5581491 [rviz2-5] [INFO] [1797346865.557965819] [rviz2]: Stereo is NOT SUPPORTED
+1797347230.5805409 [INFO] [rviz2-5]: process has finished cleanly [pid 21664]
+1797347234.9813302 [INFO] [display-2]: process has finished cleanly [pid 21661]

@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
 from amsagv.graph_gen import tag_map, tag_dets
+from math import hypot
 
 class Planning(object):
     def __init__(self):
@@ -19,23 +20,28 @@ class Planning(object):
         '''
         path = []
 
-        # Tagi, ki še niso implementirani.
-        unimplemented_tags = {137, 142, 132, 143}
-    
         # Neznanega zacetka ali cilja ni mogoce povezati.
         if start_id not in tag_map or goal_id not in tag_map:
             return path
 
-        # Ne uporabljamo se neimplementiranih tagov.
-        if start_id in unimplemented_tags or goal_id in unimplemented_tags:
-            return path
+        # Admissible heuristic even when rounded edge lengths are shorter
+        # than their map-coordinate straight-line distances.
+        scale = 1.0
+        for start, links in tag_map.items():
+            for i in range(0, len(links), 2):
+                neighbor, length = links[i:i + 2]
+                if neighbor:
+                    direct = hypot(tag_dets[start][0] - tag_dets[neighbor][0],
+                                   tag_dets[start][1] - tag_dets[neighbor][1])
+                    if direct > 0.0:
+                        scale = min(scale, length / direct)
 
         def h(tag_id):
             # Hevristika h: zracna razdalja od vozlisca do cilja.
             x, y = tag_dets[tag_id]
             gx, gy = tag_dets[goal_id]
             # Majhen popravek zaradi zaokrozenih dolzin v tag_map.
-            return 0.99 * ((x - gx)**2 + (y - gy)**2)**0.5
+            return scale * ((x - gx)**2 + (y - gy)**2)**0.5
 
         # Q hrani vozlisca za pregled, Z pa ze obdelana vozlisca.
         # Vsak zapis je [ID, g, f, predhodnik].
@@ -68,9 +74,6 @@ class Planning(object):
                 if neighbor == 0:
                     continue
 
-                # Preskocimo neimplementirane tage.
-                if neighbor in unimplemented_tags:
-                    continue
                 
                 # Ze obdelanega soseda preskocimo; primerjamo samo ID.
                 if any(s[0] == neighbor for s in Z):
@@ -106,13 +109,6 @@ class Planning(object):
                     from the start tag or an empty list if no action is required/possible.
         '''
         actions = []
-
-        # Tagi, ki se ne uporabljajo, ker se niso implementirani.
-        unimplemented_tags = {137, 142, 132, 143}
-
-        # Preverimo, ali pot vsebuje neimplementirane tage.
-        if any(tag in unimplemented_tags for tag in path):
-            return actions
 
         # Akcija: (smer, ID zacetnega vozlisca, dolzina odseka).
         # Pari v tag_map so po vrsti: levo, desno, naravnost.

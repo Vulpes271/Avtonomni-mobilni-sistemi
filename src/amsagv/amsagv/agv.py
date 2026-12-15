@@ -8,7 +8,7 @@ from nav_msgs.msg import Odometry
 from amsagv_msgs.msg import LineStamped
 from amsagv.ams import pose_to_msg, get_frame_prefix
 from amsagv.agvapi import Agv, find_line_edges
-
+from math import sin, cos, pi
 
 
 def main():
@@ -21,9 +21,11 @@ def main():
 
         # Main loop, executed at 50 Hz
         def handle_timer():
-            nonlocal x, y, phi, gamma, fd
-            t = node.get_clock().now().to_msg()
+            nonlocal x, y, phi, gamma, fd, prev_left, prev_right
+       
 
+            t = node.get_clock().now().to_msg()
+            
             # Read sensors
             robot.read_sensors()
 
@@ -34,14 +36,45 @@ def main():
             # Encoders
             enc_left, enc_right, enc_heading = robot.get_encoders()
 
-            #TODO Implement odometry here ...
-            print(f'Encoders: {enc_left=}, {enc_right=}, {enc_heading=}')
+            # Kalibracija robota matic; ohranimo predznake obeh enkoderjev.
+            obseg=0.14
+            impulzi=16384
+            L=0.1207
 
+            gamma=(3901-enc_heading)*2*pi/8192
+            gamma =(gamma +pi) % (2 * pi)-pi
+
+            if prev_left is None:
+                prev_left=enc_left
+                prev_right=enc_right
+
+            dl = -(enc_left-prev_left)*obseg / impulzi
+            dr = (enc_right-prev_right)*obseg / impulzi
+
+            prev_left=enc_left
+            prev_right=enc_right
+
+            ds=(dl+dr)/(2)
+            dphi= ds*sin(gamma)/L
+
+            x+=ds*cos(gamma)*cos(phi+dphi/2)
+            y+=ds*cos(gamma)*sin(phi+dphi/2)
+            phi+=dphi
+
+            fd+=ds
+            #print(x,y,phi, gamma)
+            #print(f'Encoders: {x=}, {y=}, {phi=}, {gamma=}')
+            #print(f'Encoders: {enc_left=}, {enc_right=}, {enc_heading=}')
+
+            print(*(f"{v:.3f}" for v in (x, y, phi, gamma)))
+           
             # Odometry message
             msg_odom.header.stamp = t
             msg_odom.pose.pose = pose_to_msg(x, y, phi)
             msg_odom.pose.pose.position.z = gamma
-            # Publish odometry message
+            # Po laboratorijskih navodilih je to prirastek poti [m], ne hitrost.
+            msg_odom.twist.twist.linear.x = ds
+            # Publish odometry message+"
             pub_odom.publish(msg_odom)
 
             #
@@ -93,6 +126,8 @@ def main():
             # Odometry initial state
             x, y, phi, gamma = 0.0, 0.0, 0.0, 0.0 # Robot configuration
             fd = 0.0 # Travelled distance of the front cart
+            prev_left= None
+            prev_right= None
 
             timer = node.create_timer(1.0/50.0, handle_timer)
 

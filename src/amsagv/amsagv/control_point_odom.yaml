@@ -3,7 +3,7 @@
     x_ref: 0.5
     y_ref: 0.5
     phi_goal: 1.5707963267948966
-    wheelbase: 0.124
+    wheelbase: 0.1207
     axis_length: 0.075
     kv: 0.5
     k_phi: 1.0

@@ -5,14 +5,14 @@ from rclpy.executors import ExternalShutdownException
 from amsagv.ams import Node, qos_event, qos_actions
 from amsagv_msgs.msg import TagsStamped, ActionsStamped, TagStamped, ActionStamped
 from amsagv.planning import Planning
-from itertools import tee
 
 
 
 def main():
     def handle_start_goal(msg):
         try:
-            path = planning.find_path(msg.tags[0].tag.id, msg.tags[-1].tag.id)
+            path = (planning.find_path(msg.tags[0].tag.id, msg.tags[-1].tag.id)
+                    if len(msg.tags) >= 2 else [])
 
             msg_path_tags = TagsStamped()
             for tag in path:
@@ -25,6 +25,8 @@ def main():
             msg_path_actions = ActionsStamped()
             for action in actions:
                 path_action = ActionStamped()
+                path_action.header.stamp = node.get_clock().now().to_msg()
+                path_action.header.frame_id = 'world'
                 path_action.action.name = str(action[0])
                 path_action.action.id = int(action[1])
                 path_action.action.distance = float(action[2])

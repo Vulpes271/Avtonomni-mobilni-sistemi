@@ -1,0 +1,732 @@
+Autonomous Mobile Systems:
+Laboratory Practice
+as. dr. Andrej Zdešar
+as. dr. Matevž Bošnak
+UL FE Laboratory of Control Systems and Cybernetics
+{andrej.zdesar, matevz.bosnak}@fe.uni-lj.si
+
+2026/27
+Organization of the laboratory practice
+    Work in teams with two members
+    Laboratory room LAK II-A2 (building A, 2nd floor)
+    Laboratory material is published at eFE
+    Topics of the laboratory practice
+         Odometry
+         Control: line following control, control to point/pose and along path
+         Path planning
+         Localization
+    Presentations
+         In the last session of the laboratory practice
+         Submission of the functioning source code with in-code comments
+         Live demonstration
+         Mandatory implementation of all the basic algorithms (localization is optional)
+         For highest grades, use of some advanced algorithms (e.g. localization) is
+          required
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Miniature Automatic Guided Vehicle (mAGV)
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Small-Scale Model of an Industrial Warehouse
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Software
+    GNU/Linux
+         Distribution based on Debian (Ubuntu, Raspberry Pi OS)
+         Terminal (bash)
+          $ man, cd, ls, pwd, cp, mv, rm, mkdir, rmdir, chown, chmod, echo, cat, less, nano,
+            vi, diff, top, grep, ping, ip, ssh, scp, apt, sudo, poweroff
+             Terminate the program: press CTRL+C or in some cases Q
+             Command-line auto-completion: press TAB (one or two times)
+    GIT
+       Version control system
+      $ git [help] clone|status|log|diff|add|commit|push|pull
+    Programming languages
+         Python, C++, Matlab
+    ROS (Robot Operating System)
+         A set of software libraries and tools that help you build robot applications
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Introduction to ROS
+    2007
+         Stanford University, Willow Garage
+    Open-source project
+    https://www.ros.org
+    A set of libraries, tools and conventions
+    Packages
+         Graphical (rviz2, ros2 run rqt_*) and command-line tools (ros2)
+         Sensor and actuator drivers
+         Algorithms
+    Distributed system
+         Communication between multiple programs based on message passing protocol
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Releases of ROS
+    ROS 1                                        ROS 2
+         ROS 1.0 (2010)                             Ardent Apalone (2017)
+         Box-Turtle (2010)                          Bouncy Bolson (2018)
+         C-Turtle (2010)                            Crystal Clemmys (2018)
+         Diamondback (2011)                         Dashing Diademata (2019)
+         Electric Emys (2011)                       Eloquent Elusor (2019)
+         Fuerte Turtle (2012)                       Foxy Fitzroy (2020)
+         Groovy Galapagos (2012)                    Galactic Geochelone (2021)
+         Hydro Medusa (2013)                        Humble Hawksbill (2022)
+         Indigo Igloo (2014)                        Iron Irwini (2023)
+         Jade Turtle (2015)                         Jazzy Jalisco (2024)
+         Kinetic Kame (2016)                        Kilted Kaiju (2025)
+         Lunar Loggerhead (2017)                    Lyrical Luth (2026)
+         Melodic Morenia (2018)                     Rolling Ridley
+         Noetic Ninjemys (2020)                      (rolling release)
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+ROS concepts
+    Hardware and software abstraction
+         Sensors
+                                                                           LaserScan
+                                                                           LaserScan
+                                                 /laser_scanner   /scan
+
+
+                                                                           LaserScan
+                                                                             Image
+                                                                           LaserScan
+                                                                              Image
+                                                    /camera       /image
+
+
+         Mobile robots
+                    Twist
+                    Twist                                                  Odometry
+                                                                           Odometry
+                            /cmd_vel                  /agv        /odom
+
+         Algorithms
+             TFMessage
+             TFMessage
+                               /tf
+           PointStamped
+           PointStamped                                                     Path
+                                                                            Path
+                             /goal               /path_planning   /path
+
+
+Autonomous Mobile Systems: Laboratory Practice
+ROS terminology
+    Node = program
+         Advertising of topics and publishing of messages on the topics
+         Subscriptions to topics
+    Message = data
+         Type = data structure (standard/custom message types)
+         Topic = message name
+    Communication between the nodes in the network
+         Communication between nodes is established if message topic and type match
+          and QoS is compliant
+
+                                                            type_p
+                                                             type_p
+                                                 /topic_x
+                                                            type_p
+                                                             type_p
+             /node_a                             /topic_y              /node_b
+                                                            type_s
+                                                             type_s
+                                                 /topic_z
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (0)
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (1)
+
+
+
+
+                                                 odom
+
+           cmd_vel                       agv     line
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (1a)
+         Message monitoring
+          $ ros2 topic echo /odom
+          $ ros2 topic echo /line
+
+
+
+
+                                                 odom   echo_1
+
+
+           cmd_vel                       agv     line
+                                                        echo_2
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (1b)
+         Message visualization
+          $ rviz2
+
+
+
+
+                                                 odom   rviz
+
+           cmd_vel                       agv     line
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (1c)
+         Manual control
+          $ ros2 run teleop_twist_keyboard teleop_twist_keyboard
+
+
+
+          teleop_twist_keyboard
+
+
+
+
+                                                          odom
+
+           cmd_vel                       agv             line
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (1)
+
+
+
+
+                                                 odom
+
+           cmd_vel                       agv     line
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (2)
+
+
+
+
+                                                 odom
+
+           cmd_vel                       agv     line
+
+
+
+
+                                control_line
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (3)
+
+
+
+
+                                                         odom
+
+           cmd_vel                       agv             line
+
+                                      tag_reader
+
+                                                   tag
+
+                                control_line
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (4)
+
+
+
+
+                                  start_goal_tag    path_planning
+
+                                    path_tags
+
+
+                                                            odom
+
+           cmd_vel                       agv               line
+
+                                      tag_reader
+
+                                                   tag
+
+                                control_line
+                                                         path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (5)
+
+
+
+
+               display            start_goal_tag    path_planning
+
+                                    path_tags
+
+
+                                                            odom
+
+           cmd_vel                       agv               line
+
+                                      tag_reader
+
+                                                   tag
+
+                                control_line
+                                                         path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (6)
+                                       gps_sim       gps                localisation
+
+
+
+               display            start_goal_tag    path_planning                      estimate
+
+                                    path_tags
+
+
+                                                            odom
+
+           cmd_vel                       agv               line
+
+                                      tag_reader
+
+                                                   tag
+
+                                control_line
+                                                         path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (7)
+                                        gps_sim       gps                localisation
+
+
+
+               display            start_goal_tag     path_planning                      estimate
+
+                                      path_tags
+
+
+                                                             odom
+
+           cmd_vel                       agv                line
+                              laser
+                                       tag_reader
+               laser
+                                                    tag
+
+                                control_line
+                                                          path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Development of ROS application
+    Modular design (N)
+                                        gps_sim       gps                localisation
+
+
+
+               display            start_goal_tag     path_planning                      estimate
+
+                                      path_tags
+
+
+                                                             odom
+
+           cmd_vel                       agv                line
+                              laser
+                                       tag_reader
+               laser
+                                                    tag
+
+                                control_line
+                                                          path_actions
+
+Autonomous Mobile Systems: Laboratory Practice
+Basic ROS commands
+    Run a program
+      $ ros2 run package node_a --ros-args -p param1:=10
+      $ ros2 run package node_b
+                                                            type_p
+                                                             type_p
+                                                 /topic_x
+                                                            type_p
+                                                             type_p
+             /node_a                             /topic_y             /node_b
+                                                            type_s
+                                                             type_s
+                                                 /topic_z
+
+    Run a program with topic remapping
+      $ ros2 run package node_a --ros-args -r topic_x:=/topic_y
+
+                                                            type_p
+                                                             type_p
+             /node_a                             /topic_y             /node_b
+                                                            type_s
+                                                             type_s
+                                                 /topic_z
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Basic ROS commands
+    Run multiple programs with a single command
+      $ ros2 launch package nodes_launch.py
+    Find package folder
+      $ ros2 pkg prefix --share package
+    Troubleshooting
+      $ ros2 wtf
+    Visualization of the ROS network as a graph
+      $ ros2 run rqt_graph rqt_graph
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Basic ROS commands
+    Information about nodes
+      $ ros2 node list|info
+    Information about topics
+      $ ros2 topic list|info|type|echo|pub
+    Information about message types
+      $ ros2 interface list|show
+    Storing messages to files (bags)
+      $ ros2 bag record|play|info
+      $ ros2 run rqt_bag rqt_bag
+    Plotting of signals in messages
+      $ ros2 rqt_plot rqt_plot
+   $ And many more …
+         https://www.ros.org
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Basic ROS commands
+    Visualization of messages in virtual 3D environment
+      $ rviz2
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Basic ROS commands
+    Transformation frames (TF)
+         Use Rviz
+             Add/enable TF
+      $ ros2 run tf2_tools view_frames
+      $ ros2 run rqt_tf_tree rqt_tf_tree
+    Quaternions for rotations
+    SI units
+
+
+
+
+                              <
+
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Configuration of ROS
+    SSH
+         Terminal
+           Open terminal on the PC and create a pair of private/public keys
+          $ ssh-keygen
+           Copy the public key to the AGV
+          $ ssh-copy-id pi_@10.8.134.___
+           Connect to the AGV
+          $ ssh pi_@10.8.134.___
+         Files
+           Open the Files program, press CTRL+L and enter
+          $ ssh://pi_@10.8.134.___
+             Navigate to the folder /home/pi_
+    Configuration of the PC and robot (Raspberry Pi)
+         ROS configuration file: ~/ros/setup.bash
+          $ export ROS_DOMAIN_ID="26"
+          $ export ROS_NAMESPACE="/___" # Name of the robot
+         Home ROS folder: ~/ros/
+             In the folder ~/ros/src/ are packages (amsagv, amsagv_msgs),
+         Build packages in home ROS folder
+          $ cd ~/ros; colcon build --symlink-install; source ./install/setup.bash
+
+Autonomous Mobile Systems: Laboratory Practice
+Example of a ROS node
+   $ ros2 run amsintro node
+     #!/usr/bin/env python3
+     import rclpy
+     from rclpy.node import Node
+
+     def main():
+         rclpy.init()
+         node = Node('node')
+
+         try:
+             rclpy.spin(node)
+         except KeyboardInterrupt:
+             pass
+         finally:
+             app.destroy_node()
+             if rclpy.ok():
+                  rclpy.shutdown()
+
+     if __name__ == '__main__':
+         main()
+
+
+
+
+                                                 /node
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Example of a ROS publisher
+   $ ros2 run amsintro node_a
+     #!/usr/bin/env python3
+     import rclpy
+     from rclpy.node import Node
+     from std_msgs.msg import String
+
+     def main():
+         rclpy.init()
+         node = Node('node_a')
+
+         pub = node.create_publisher(String, 'topic_z', 10)
+
+         def handleTimer():
+             msg = String()
+             msg.data = f'Time is {node.get_clock().now().nanoseconds}.'
+
+             pub.publish(msg)
+             print(f'Published: {msg.data}')
+
+         timer = node.create_timer(0.1, handleTimer)
+
+         try:
+             rclpy.spin(node)
+         except KeyboardInterrupt:
+             pass
+         finally:                                                                     String
+             node.destroy_node()                                                      String
+             if rclpy.ok():                      /node_a                   /topic_z
+                  rclpy.shutdown()
+
+     if __name__ == '__main__':
+         main()
+
+Autonomous Mobile Systems: Laboratory Practice
+Example of a ROS subscriber
+   $ ros2 run amsintro node_b
+     #!/usr/bin/env python3
+     import rclpy
+     from rclpy.node import Node
+     from std_msgs.msg import String
+
+     def handleMessage(msg):
+         print(f'Received: {msg.data}')
+
+     def main():
+         rclpy.init()
+         node = Node('node_b')
+
+         sub = node.create_subscription(String, 'topic_z', handleMessage, 10)
+
+         try:
+             rclpy.spin(node)
+         except KeyboardInterrupt:
+             pass
+         finally:
+             node.destroy_node()
+             if rclpy.ok():
+                  rclpy.shutdown()
+
+     if __name__ == '__main__':
+         main()                                             String
+                                                            String
+                                                 /topic_z                       /node_b
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Example of a ROS publisher
+   $ ros2 run amsintro node_c
+     # Same as node_a, except a different QoS of the publisher
+
+     from rclpy.qos import QoSProfile, HistoryPolicy, ReliabilityPolicy, DurabilityPolicy
+
+     qos = QoSProfile(
+         history=HistoryPolicy.KEEP_LAST,
+         depth=10,
+         reliability=ReliabilityPolicy.BEST_EFFORT,
+         durability=DurabilityPolicy.VOLATILE
+     )
+
+     pub = node.create_publisher(String, 'topic_z', qos)
+
+
+
+
+                                                                                              String
+                                                                                              String
+                                                 /node_c                           /topic_z
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+Example of a ROS subscriber
+   $ ros2 run amsintro node_d
+     # Same as node_b, except a different QoS of the publisher
+
+     from rclpy.qos import QoSProfile, HistoryPolicy, ReliabilityPolicy, DurabilityPolicy
+
+     qos = QoSProfile(
+         history=HistoryPolicy.KEEP_LAST,
+         depth=10,
+         reliability=ReliabilityPolicy.BEST_EFFORT,
+         durability=DurabilityPolicy.VOLATILE
+     )
+
+     sub = node.create_subscription(String, 'topic_z', handleMessage, qos)
+
+
+
+
+                                                            String
+                                                            String
+                                                 /topic_z                       /node_d
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+ROS transformation-frame lookup
+   $ ros2 run amsintro tf_listener
+     #!/usr/bin/env python3
+     import rclpy
+     from rclpy.node import Node
+     from rclpy.time import Time
+     from tf2_ros import Buffer, TransformListener, LookupException, ConnectivityException, ExtrapolationException
+     from math import atan2
+
+     def main():
+         rclpy.init()
+         node = Node('tf_listener')
+
+         tfBuffer = Buffer()
+         tfListener = TransformListener(tfBuffer, node)
+
+         def handleTimer():
+             try:
+                 trans = tfBuffer.lookup_transform('world', 'agv', Time())
+                 x, y = trans.transform.translation.x, trans.transform.translation.y
+                 q = trans.transform.rotation
+                 yaw = atan2(2*q.w*q.z, q.w**2 - q.z**2)
+                 print(f'{x=}, {y=}, {yaw=}')
+             except (LookupException, ConnectivityException, ExtrapolationException):
+                 print('Transformation not found.')
+
+         timer = node.create_timer(0.5, handleTimer)
+
+         try:
+             rclpy.spin(node)
+         except KeyboardInterrupt:
+             pass
+         finally:
+             node.destroy_node()
+             if rclpy.ok():
+                 rclpy.shutdown()
+
+     if __name__ == '__main__':
+         main()
+
+Autonomous Mobile Systems: Laboratory Practice
+ROS transformation-frame broadcaster
+   $ ros2 run amsintro tf_broadcaster
+     #!/usr/bin/env python3
+     import rclpy
+     from rclpy.node import Node
+     from tf2_ros import TransformBroadcaster
+     from geometry_msgs.msg import TransformStamped
+     from math import pi, cos, sin
+
+     def main():
+         rclpy.init()
+         node = Node('tf_broadcaster')
+
+         tfBroadcaster = TransformBroadcaster(node)
+
+         def handleTimer():
+             trans = TransformStamped()
+             trans.header.stamp = node.get_clock().now().to_msg()
+             trans.header.frame_id = 'world'
+             trans.child_frame_id = 'agv'
+             trans.transform.translation.x, trans.transform.translation.y = 1.0, 2.0
+             yaw = pi/2.0
+             trans.transform.rotation.w, trans.transform.rotation.z = cos(yaw/2.0), sin(yaw/2.0)
+             tfBroadcaster.sendTransform(trans)
+
+         timer = node.create_timer(1.0, handleTimer)
+
+         try:
+             rclpy.spin(node)
+         except KeyboardInterrupt:
+             pass
+         finally:
+             node.destroy_node()
+             if rclpy.ok():
+                 rclpy.shutdown()
+
+     if __name__ == '__main__':
+         main()
+
+
+
+Autonomous Mobile Systems: Laboratory Practice
+

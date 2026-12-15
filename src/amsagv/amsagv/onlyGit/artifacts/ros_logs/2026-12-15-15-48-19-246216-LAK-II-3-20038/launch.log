@@ -1,0 +1,19 @@
+1797346099.2468240 [INFO] [launch]: All log files can be found below /home/teamc3/ros/src/amsagv/amsagv/onlyGit/artifacts/ros_logs/2026-12-15-15-48-19-246216-LAK-II-3-20038
+1797346099.2469044 [INFO] [launch]: Default logging verbosity is set to INFO
+1797346099.3769846 [INFO] [path_planning-1]: process started with pid [20057]
+1797346099.3770869 [INFO] [display-2]: process started with pid [20058]
+1797346099.3771248 [INFO] [control_line-3]: process started with pid [20059]
+1797346099.3771522 [INFO] [robot_state_publisher-4]: process started with pid [20060]
+1797346099.3771749 [INFO] [rviz2-5]: process started with pid [20061]
+1797346099.4059358 [robot_state_publisher-4] [INFO] [1797346099.405652200] [matic.world_model]: Robot initialized
+1797346099.4342837 [rviz2-5] /opt/ros/lyrical/lib/rviz2/rviz2: symbol lookup error: /snap/core20/current/lib/x86_64-linux-gnu/libpthread.so.0: undefined symbol: __libc_pthread_init, version GLIBC_PRIVATE
+1797346099.4402316 [ERROR] [rviz2-5]: process has died [pid 20061, exit code 127, cmd '/opt/ros/lyrical/lib/rviz2/rviz2 -d /home/teamc3/ros/install/amsagv/share/amsagv/rviz/navigation.rviz --ros-args -r __node:=rviz -r __ns:=/matic'].
+1797346101.0445671 [ERROR] [display-2]: process has died [pid 20058, exit code -6, cmd '/home/teamc3/ros/install/amsagv/lib/amsagv/display --ros-args -r __node:=display -r __ns:=/matic'].
+1797346167.7670546 [WARNING] [launch]: user interrupted with ctrl-c (SIGINT)
+1797346167.7685237 [INFO] [robot_state_publisher-4]: sending signal 'SIGINT' to process[robot_state_publisher-4]
+1797346167.7688096 [INFO] [control_line-3]: sending signal 'SIGINT' to process[control_line-3]
+1797346167.7690489 [INFO] [path_planning-1]: sending signal 'SIGINT' to process[path_planning-1]
+1797346167.7691894 [robot_state_publisher-4] [INFO] [1797346167.768632167] [rclcpp]: signal_handler(signum=2)
+1797346167.7886169 [INFO] [robot_state_publisher-4]: process has finished cleanly [pid 20060]
+1797346167.8238206 [INFO] [path_planning-1]: process has finished cleanly [pid 20057]
+1797346167.8444750 [INFO] [control_line-3]: process has finished cleanly [pid 20059]

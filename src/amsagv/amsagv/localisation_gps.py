@@ -13,6 +13,7 @@ Objavlja:
 """
 
 from math import cos, isfinite, sin
+from time import monotonic
 import numpy as np
 import rclpy
 from rclpy.executors import ExternalShutdownException
@@ -46,7 +47,7 @@ P0 = np.diag([
 ])
 
 # Šum procesa (odometrija) za matriko Q = diag([sigma_d^2, sigma_gamma^2])
-SIGMA_D_BASE = 0.0005  # osnovni šum koraka poti [m]
+SIGMA_D_BASE = 0.00002 # osnovni šum koraka poti [m] (prilagojen meritvam vožnje)
 SIGMA_D_REL  = 0.05    # relativni šum poti (5 % prevožene razdalje)
 SIGMA_GAMMA  = 0.03    # šum kota krmiljenja gamma [rad] (~1.7 stopinje)
 
@@ -69,6 +70,7 @@ USE_LINE_DISTANCE = True
 # Če kamera ni na voljo, uporabi INITIAL_PHI.
 USE_VISION_INIT_YAW = True
 INITIAL_PHI = 0.0
+VISION_INIT_TIMEOUT = 2.0  # Po prvem GPS počakaj na odkritje transformacije kamere [s]
 
 # Zaščita pred nerealnim skokom razdalje (npr. ob ponovnem zagonu robota) [m]
 MAX_DELTA_D = 0.05
@@ -147,6 +149,7 @@ def main():
     estimate = np.zeros(3, dtype=float)
     estimate_cov = P0.copy()
     initialized = False
+    first_gps_time = None
     last_distance = None
     last_odom_msg = None
 
@@ -208,7 +211,7 @@ def main():
             tf_broadcaster.sendTransform(transforms)
 
         def handle_gps(msg_gps):
-            nonlocal estimate, estimate_cov, initialized
+            nonlocal estimate, estimate_cov, initialized, first_gps_time
             xg = msg_gps.point.x
             yg = msg_gps.point.y
             if not (isfinite(xg) and isfinite(yg)):
@@ -218,11 +221,15 @@ def main():
                 # Začetni kot: poskusimo iz kamere, sicer INITIAL_PHI
                 phi0 = INITIAL_PHI
                 if USE_VISION_INIT_YAW:
+                    if first_gps_time is None:
+                        first_gps_time = monotonic()
                     try:
                         tf_cam = tf_buffer.lookup_transform('world', vision_frame_id, Time())
                         _, _, phi0 = msg_to_pose(tf_cam)
                     except tf2_ros.TransformException:
-                        pass
+                        if monotonic() - first_gps_time < VISION_INIT_TIMEOUT:
+                            return
+                        node.get_logger().warning('Kamera ni na voljo za začetni kot EKF.')
 
                 estimate = np.array([
                     xg - M * cos(phi0),

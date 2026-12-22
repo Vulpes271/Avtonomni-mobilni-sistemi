@@ -1,404 +1,386 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
+"""
+Vodenje AGV po črti, po načrtovani poti (RFID) in čez območje brez črte (Kalman).
+
+Stikala na vrhu omogočajo hiter prikaz posameznih laboratorijskih vaj:
+  - Naloga 2 (samo sledenje črti):
+        USE_PATH_PLANNING = False
+        USE_KALMAN_GAP    = False
+  - Naloga 3 (sledenje poti + RFID značke, brez Kalmana):
+        USE_PATH_PLANNING = True
+        USE_KALMAN_GAP    = False
+  - Naloga 4 (celoten sistem: pot + RFID + Kalman čez območje brez črte proti lijaku):
+        USE_PATH_PLANNING = True
+        USE_KALMAN_GAP    = True
+"""
+
+from math import atan2, cos, hypot, isfinite, isnan, sin
+from time import monotonic
 
 import rclpy
 from rclpy.executors import ExternalShutdownException
+from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from amsagv_msgs.msg import ActionsStamped, LineStamped, TagStamped
 
 from amsagv.ams import (
-    Node, qos_cmd, qos_sensor, qos_event, qos_actions
+    Node,
+    msg_to_pose,
+    qos_actions,
+    qos_cmd,
+    qos_event,
+    qos_sensor,
+    wrap_to_pi,
 )
-
-from geometry_msgs.msg import Twist
-from amsagv_msgs.msg import (
-    LineStamped,
-    TagStamped,
-    ActionsStamped
-)
-
-from math import isfinite
-from time import monotonic
-
-from rcl_interfaces.msg import SetParametersResult
+from amsagv.graph_gen import tag_map, tag_poses
 from amsagv.world import MTAG
 
+# =============================================================================
+# STIKALA ZA PRIKAZ POSAMEZNIH NALOG (hitro vklapljanje / zakomentiranje)
+# =============================================================================
+USE_PATH_PLANNING = True   # False = samo sledenje črti (Naloga 2)
+USE_KALMAN_GAP    = True   # True  = čez območje brez črte vodi Kalman proti lijaku (Naloga 4)
 
-class LinePID:
-    """PID z omejitvami in filtriranim odvodom meritve robnega senzorja."""
+# Privzeta stran sledenja, ko je USE_PATH_PLANNING = False
+DEFAULT_SIDE = 'left'      # 'left' ali 'right'
 
-    DEFAULTS = {
-        'kp': 1.5,
-        'ki': 0.0,
-        'kd': 0.02,
-        'v_ref': 0.15,
-        'v_min': 0.03,
-        'w_max': 2.0,
-        'v_accel': 0.5,
-        'w_slew_rate': 8.0,
-        'd_filter_tau': 0.06,
-        'integral_limit': 0.5,
-        'turn_slowdown': 1.0,
-        'line_timeout': 0.3,
-        'offset_left': 0.445,
-        'offset_right': 0.355,
-    }
+# =============================================================================
+# PARAMETRI REGULATORJA ZA SLEDENJE ČRTI (PD + upočasnjevanje v ovinkih)
+# =============================================================================
+KP = 1.6                   # Proporcionalni ojačevalnik
+KD = 0.02                  # Diferencialni ojačevalnik
+V_REF = 0.14               # Referenčna hitrost na ravnini [m/s]
+V_MIN = 0.04               # Najmanjša hitrost v ostrih ovinkih [m/s]
+K_TURN = 1.2               # Koliko zmanjša hitrost pri večjem |w| (da ga ne vrže s črte)
+W_MAX = 2.0                # Največja kotna hitrost krmiljenja [rad/s]
 
-    def __init__(self, **parameters):
-        self.configure(parameters)
-        self.reset()
+OFFSET_LEFT = 0.445        # Kalibriran offset levega roba črte
+OFFSET_RIGHT = 0.355       # Kalibriran offset desnega roba črte
 
-    def configure(self, parameters):
-        unknown = parameters.keys() - self.DEFAULTS.keys()
-        if unknown:
-            raise ValueError(f'Unknown parameters: {sorted(unknown)}')
-        values = {**getattr(self, 'parameters', self.DEFAULTS), **parameters}
-        values = {name: float(value) for name, value in values.items()}
-        if not all(isfinite(value) for value in values.values()):
-            raise ValueError('Parameters must be finite')
-        nonnegative = {'ki', 'kd', 'v_min', 'turn_slowdown'}
-        for name, value in values.items():
-            if name in {'offset_left', 'offset_right'}:
-                continue
-            if value < 0.0 or (name not in nonnegative and value == 0.0):
-                raise ValueError(f'Invalid value for {name}')
-        if values['v_min'] > values['v_ref']:
-            raise ValueError('v_min must not exceed v_ref')
-        self.parameters = values
+# =============================================================================
+# PARAMETRI ZA VOŽNJO ČEZ OBMOČJE BREZ ČRTE PROTI LIJAKU (Kalman /estimate)
+# =============================================================================
+D = 0.1207                 # Medosna razdalja [m]
+V_GAP = 0.07               # Počasnejša, varna hitrost čez območje brez črte [m/s]
+K_GAP = 2.0                # Ojačevalnik usmerjanja proti lijaku
+W_GAP_MAX = 1.5            # Največja kotna hitrost na območju brez črte [rad/s]
+GAP_MIN_DIST = 0.65        # Najmanjša prevožena pot čez luknjo, preden spet iščemo črto [m]
+ESTIMATE_TIMEOUT = 0.5     # Največja starost ocene /estimate [s]
 
-    def reset(self, keep_output=False):
-        self.previous_edge = None
-        self.derivative = 0.0
-        self.integral = 0.0
-        if not keep_output:
-            self.last_time = None
-            self.v = 0.0
-            self.w = 0.0
+# Dva odseka na zemljevidu brez črte (začetni virtualni tag -> ciljni lijak):
+#   132 -> 143 (lijak desno proti 105)
+#   137 -> 142 (lijak levo proti 105)
+NO_LINE_GAPS = {132, 137}
+PHYSICAL_TAGS = set(MTAG.values())
 
-    def update(self, edge, offset, now):
-        if not all(isfinite(value) for value in (edge, offset, now)):
-            self.reset()
-            return 0.0, 0.0
 
-        p = self.parameters
-        if self.last_time is not None and now - self.last_time > p['line_timeout']:
-            self.reset()
-        dt = 0.02 if self.last_time is None else max(0.001, min(0.1, now - self.last_time))
-        self.last_time = now
-
-        # Predznak P ostaja enak kot prej: kp * (edge - offset).
-        # Odvod meritve ne vsebuje skoka reference ob spremembi offseta.
-        error = edge - offset
-        raw_derivative = 0.0 if self.previous_edge is None else (edge - self.previous_edge) / dt
-        alpha = dt / (p['d_filter_tau'] + dt)
-        self.derivative += alpha * (raw_derivative - self.derivative)
-        self.previous_edge = edge
-
-        integral = max(-p['integral_limit'], min(
-            p['integral_limit'], self.integral + error * dt
-        ))
-
-        def angular_command(integral_value):
-            raw = p['kp'] * error + p['ki'] * integral_value + p['kd'] * self.derivative
-            limited = max(-p['w_max'], min(p['w_max'], raw))
-            step = p['w_slew_rate'] * dt
-            slewed = max(self.w - step, min(self.w + step, limited))
-            return raw, max(-p['w_max'], min(p['w_max'], slewed))
-
-        raw, w = angular_command(integral)
-        # Ne kopicimo integrala, ko bi povecal nasicenje ali sunek ukaza.
-        if error * (raw - w) > 1e-12:
-            _, w = angular_command(self.integral)
-        else:
-            self.integral = integral
-        self.w = w
-
-        target_v = max(p['v_min'], p['v_ref'] / (1.0 + p['turn_slowdown'] * abs(w)))
-        # Pospesujemo postopno, za oster zavoj pa hitrost zmanjsamo takoj.
-        self.v = min(target_v, self.v + p['v_accel'] * dt)
-        return self.v, self.w
+def get_next_node(start_id, action_name):
+    """Vrne ID ciljnega vozlišča za dano začetno vozlišče in smer iz tag_map."""
+    pos = {'left': 0, 'right': 2, 'straight': 4}.get(action_name)
+    links = tag_map.get(start_id, ())
+    if pos is None or pos >= len(links) or not links[pos]:
+        return None
+    return links[pos]
 
 
 def main():
-    from geometry_msgs.msg import PoseStamped
-    from nav_msgs.msg import Odometry
-    from amsagv.ams import msg_to_pose
-    from amsagv.control_point_odom import PointController
-    from amsagv.navigation import FrontPathFollower, RouteProgress
+    # Stanje regulatorja črte
+    side = DEFAULT_SIDE
+    prev_edge = None
+    prev_time = None
 
-    controller = LinePID()
-    route = RouteProgress(MTAG.values())
-    side = 'left'
-    mode = 'idle'
-    last_line_time = None
-    last_distance = None
+    # Stanje načrtovane poti (seznam: (smer, start_id, goal_id, dolzina))
+    actions = []
+    action_idx = 0
+    route_active = not USE_PATH_PLANNING
+    route_goal = None
+    seg_start_dist = None
+    last_dist = None
+
+    # Zadnja ocena lege iz Kalmanovega filtra (/estimate)
     estimate = None
     estimate_time = None
-    point_controller = None
-    gap_follower = None
-    gap_key = None
-    graph = None
-    pub_cmd_vel = None
-    startup_stamp = 0
-
-    def publish(v=0.0, w=0.0):
-        command = Twist()
-        command.linear.x = float(v)
-        command.angular.z = float(w)
-        pub_cmd_vel.publish(command)
-
-    def stop():
-        nonlocal mode
-        mode = 'idle'
-        controller.reset()
-        publish()
-
-    def select_action():
-        nonlocal side, gap_key, gap_follower
-        if not route.active:
-            return
-        action = route.current
-        selected = action.name
-        if selected != side:
-            controller.reset(keep_output=True)
-            side = selected
-            print(f'Rob: {side}; tag: {action.start}; cilj: {route.goal}')
-        key = (action.start, action.goal)
-        if key != gap_key:
-            gap_key = key
-            gap_follower = None
-
-    def handle_actions(msg):
-        nonlocal mode, gap_key, gap_follower, graph
-        if msg.actions:
-            header = getattr(msg.actions[0], 'header', None)
-            if header is not None:
-                stamp = header.stamp.sec * 1000000000 + header.stamp.nanosec
-                if stamp and stamp < startup_stamp:
-                    # Durable topics replay old routes on startup. Wait for
-                    # a new GUI selection instead of unexpectedly departing.
-                    return
-        controller.reset(keep_output=(mode == 'line' and route.active))
-        gap_key = gap_follower = None
-        actions = [(a.action.name, a.action.id, a.action.distance) for a in msg.actions]
-        if not route.load(actions, last_distance):
-            stop()
-            print(f'Robot stoji: {route.status}; caka na nov cilj.')
-            return
-        mode = 'line'
-        # A newly started GUI/controller may have missed the last RFID event.
-        # Anchor travel at the current front-axle projection on the first edge.
-        if (route.last_tag is None and last_distance is not None
-                and have_pose(monotonic())):
-            from amsagv.graph import Graph, Edge
-            from math import cos, sin
-            import numpy as np
-            if graph is None:
-                graph = Graph()
-            edge = graph.det_edges.get(f'{route.current.start}-{route.current.goal}')
-            if edge is not None:
-                x, y, yaw = estimate
-                front = np.array([x + 0.1207 * cos(yaw), y + 0.1207 * sin(yaw)])
-                distance_along = edge.point_to_distance(front)
-                # Only re-anchor if the robot really lies on this edge.
-                nearest = min(Edge.segment_distance(front, edge.p[:2, i], edge.p[:2, i + 1])[0]
-                              for i in range(edge.p.shape[1] - 1))
-                if distance_along is not None and nearest < 0.04:
-                    route.origin = last_distance - distance_along
-        select_action()
-        print(f'Nova pot: cilj {route.goal}, dejanj {len(route.actions)}')
-
-    def handle_tag(msg):
-        tag = MTAG.get(msg.tag.id)
-        if tag is None:
-            return
-        was_active = route.active
-        route.observe_tag(tag, last_distance)
-        if was_active and not route.active and mode == 'line':
-            stop()
-            print(f'Ciljni tag {tag} dosezen; cakam na nov cilj.')
-        elif route.active and mode == 'line':
-            select_action()
-
-    def handle_estimate(msg):
-        nonlocal estimate, estimate_time
-        if msg.header.frame_id != 'world':
-            return
-        pose = msg_to_pose(msg.pose.pose)
-        if all(isfinite(value) for value in pose):
-            estimate = pose
-            estimate_time = monotonic()
-
-    def have_pose(now):
-        return (estimate is not None and estimate_time is not None
-                and now - estimate_time <= controller.parameters['line_timeout'])
-
-    def handle_point_goal(msg):
-        nonlocal point_controller, mode
-        if msg.header.frame_id not in ('', 'world'):
-            return
-        x, y, yaw = msg_to_pose(msg.pose)
-        if not all(isfinite(value) for value in (x, y, yaw)):
-            return
-        point_controller = PointController(
-            x_ref=x, y_ref=y, phi_goal=yaw, wheelbase=0.1207,
-            v_max=min(0.06, controller.parameters['v_ref']),
-            w_max=controller.parameters['w_max'],
-        )
-        route.cancel()
-        controller.reset()
-        mode = 'point'
-        print(f'Vodenje v lego: {x:.3f}, {y:.3f}, {yaw:.3f}')
-
-    def gap_command(msg, now):
-        nonlocal gap_follower, graph
-        if not have_pose(now):
-            return 0.0, 0.0
-        if gap_follower is None:
-            # Load geometry only when a planned unmarked section is entered.
-            from amsagv.graph import Graph
-            if graph is None:
-                graph = Graph()
-            action = route.current
-            points = graph.get_path([action.start, action.goal])
-            if points is None or points.shape[1] < 2:
-                route.cancel('invalid_gap')
-                return 0.0, 0.0
-            if action.goal in route.physical_tags:
-                # The RFID event, rather than a noisy pose threshold, stops
-                # a physical goal. Extend tracking slightly past its location.
-                import numpy as np
-                direction = points[:2, -1] - points[:2, -2]
-                norm = np.linalg.norm(direction)
-                if norm > 1e-9:
-                    points = np.column_stack((points[:2], points[:2, -1] + 0.08 * direction / norm))
-            gap_follower = FrontPathFollower(
-                points[:2].T, speed=min(0.04, controller.parameters['v_ref']),
-                w_max=controller.parameters['w_max'],
-            )
-        command = gap_follower.update(*estimate, msg.line.heading)
-        if gap_follower.done:
-            route.complete_virtual_segment(last_distance)
-            select_action()
-        return command
-
-    def handle_line(msg):
-        nonlocal last_line_time, last_distance, gap_follower
-        now = monotonic()
-        last_line_time = now
-        measured_distance = getattr(msg.line, 'distance', None)
-        if measured_distance is not None and isfinite(measured_distance):
-            last_distance = measured_distance
-
-        if mode == 'point':
-            if have_pose(now) and isfinite(msg.line.heading):
-                v, w = point_controller.update(*estimate, msg.line.heading)
-                if point_controller.phase == 'done':
-                    stop()
-                else:
-                    publish(v, w)
-            else:
-                point_controller.pause()
-                publish()
-            return
-
-        if mode != 'line' or not route.active:
-            controller.reset()
-            publish()
-            return
-
-        route.advance(last_distance)
-        if not route.active:
-            print(f'Pot zakljucena: {route.status}')
-            stop()
-            return
-        select_action()
-        # The two unmarked warehouse sections require pose/path control,
-        # not invented line measurements on a surface with no black line.
-        if route.current.start in (132, 137):
-            v, w = gap_command(msg, now)
-            publish(v, w)
-            return
-
-        left, right = msg.line.left, msg.line.right
-        parameters = controller.parameters
-        if side == 'straight':
-            errors = []
-            if isfinite(left):
-                errors.append(left - parameters['offset_left'])
-            if isfinite(right):
-                errors.append(right - parameters['offset_right'])
-            if (isfinite(left) and isfinite(right) and left - right > 1.8
-                    and isfinite(getattr(msg.line, 'heading', float('nan')))):
-                # Fully black crossing: keep the front axle aligned instead
-                # of interpreting the entire intersection as lateral error.
-                edge = -msg.line.heading
-            else:
-                edge = sum(errors) / len(errors) if errors else float('nan')
-            offset = 0.0
-        else:
-            edge = left if side == 'left' else right
-            offset = parameters[f'offset_{side}']
-        if not isfinite(edge):
-            # Recover on the actual planned geometry using the EKF when the
-            # line sensor briefly loses the edge in a tight bend.
-            v, w = gap_command(msg, now)
-            controller.v, controller.w, controller.last_time = v, w, now
-            controller.reset(keep_output=True)
-            publish(v, w)
-            return
-        if gap_follower is not None:
-            gap_follower = None
-            controller.reset(keep_output=True)
-        v, w = controller.update(edge, offset, now)
-        publish(v, w)
-
-    def handle_line_timeout():
-        if mode != 'idle' and (
-            last_line_time is None
-            or monotonic() - last_line_time > controller.parameters['line_timeout']
-        ):
-            controller.reset()
-            if point_controller is not None:
-                point_controller.pause()
-            publish()
 
     rclpy.init()
     node = Node('control_line')
-    if hasattr(node, 'get_clock'):
-        startup_stamp = node.get_clock().now().nanoseconds
-    try:
-        controller.configure({
-            name: node.declare_parameter(name, default).value
-            for name, default in LinePID.DEFAULTS.items()
-        })
+    pub_cmd = node.create_publisher(Twist, 'cmd_vel', qos_cmd)
 
-        def handle_parameters(parameters):
-            updates = {
-                parameter.name: parameter.value for parameter in parameters
-                if parameter.name in LinePID.DEFAULTS
-            }
-            try:
-                controller.configure(updates)
-            except (TypeError, ValueError) as error:
-                return SetParametersResult(successful=False, reason=str(error))
-            if updates:
-                controller.reset(keep_output=True)
-            return SetParametersResult(successful=True)
+    def send_cmd(v=0.0, w=0.0):
+        msg = Twist()
+        msg.linear.x = float(v)
+        msg.angular.z = float(w)
+        pub_cmd.publish(msg)
 
-        node.add_on_set_parameters_callback(handle_parameters)
-        pub_cmd_vel = node.create_publisher(Twist, 'cmd_vel', qos_cmd)
-        node.create_subscription(LineStamped, 'line', handle_line, qos_sensor)
+    def stop_robot(reason=''):
+        nonlocal route_active, prev_edge, prev_time
+        route_active = False
+        prev_edge = None
+        prev_time = None
+        send_cmd(0.0, 0.0)
+        if reason:
+            print(f'USTAVITEV: {reason}')
+
+    def set_side(new_side):
+        nonlocal side, prev_edge
+        if new_side in ('left', 'right', 'straight') and new_side != side:
+            side = new_side
+            prev_edge = None
+            print(f'Smer sledenja: {side}')
+
+    # -------------------------------------------------------------------------
+    # KALMANOVA OCENA LEGE (/estimate)
+    # -------------------------------------------------------------------------
+    def handle_estimate(msg):
+        nonlocal estimate, estimate_time
+        pose = msg_to_pose(msg.pose.pose)
+        if all(isfinite(val) for val in pose):
+            estimate = pose
+            estimate_time = monotonic()
+
+    # -------------------------------------------------------------------------
+    # SPREJEM NAČRTOVANE POTI (/path_actions) - Naloga 3 & 4
+    # -------------------------------------------------------------------------
+    def handle_actions(msg):
+        nonlocal actions, action_idx, route_active, route_goal, seg_start_dist, prev_edge
+        if not USE_PATH_PLANNING:
+            return
+
+        new_actions = []
+        for item in msg.actions:
+            name = item.action.name
+            start_id = item.action.id
+            length = item.action.distance
+            goal_id = get_next_node(start_id, name)
+            if goal_id is None:
+                print(f'Neveljavna akcija: {name} iz {start_id}')
+                stop_robot('neveljavna pot')
+                return
+            new_actions.append((name, start_id, goal_id, length))
+
+        if not new_actions:
+            stop_robot('prazna pot')
+            return
+
+        actions = new_actions
+        action_idx = 0
+        route_goal = actions[-1][2]
+        seg_start_dist = last_dist
+        route_active = True
+        prev_edge = None
+        set_side(actions[0][0])
+
+        print(f'\nNova pot (cilj={route_goal}, korakov={len(actions)}):')
+        for name, s, g, length in actions:
+            print(f'  {s} -> {g} ({name}, {length:.3f} m)')
+
+    # -------------------------------------------------------------------------
+    # SPREJEM RFID ZNAČKE (/tag) - Naloga 3 & 4
+    # -------------------------------------------------------------------------
+    def handle_tag(msg):
+        nonlocal action_idx, seg_start_dist
+        if not USE_PATH_PLANNING or not route_active:
+            return
+
+        tag = MTAG.get(msg.tag.id)
+        if tag is None:
+            return
+
+        print(f'RFID tag: {tag}')
+        if tag == route_goal:
+            stop_robot(f'ciljni tag {tag} dosežen')
+            return
+
+        for i in range(action_idx, len(actions)):
+            name, start_id, goal_id, length = actions[i]
+            if start_id == tag:
+                action_idx = i
+                seg_start_dist = last_dist
+                set_side(name)
+                print(f'Akcija: {start_id} -> {goal_id} ({name}, {length:.3f} m)')
+                return
+
+    # -------------------------------------------------------------------------
+    # NAPREDOVANJE ČEZ VIRTUALNA VOZLIŠČA (brez RFID značke)
+    # -------------------------------------------------------------------------
+    def advance_virtual_nodes(dist):
+        nonlocal action_idx, seg_start_dist
+        if not USE_PATH_PLANNING or not route_active or dist is None:
+            return
+        if seg_start_dist is None:
+            seg_start_dist = dist
+            return
+
+        while route_active and action_idx < len(actions):
+            name, start_id, goal_id, length = actions[action_idx]
+            traveled = dist - seg_start_dist
+
+            # Na odseku brez črte preklop naredi zaznava črte v lijaku (spodaj)
+            if USE_KALMAN_GAP and start_id in NO_LINE_GAPS:
+                if traveled > length + 0.20:
+                    stop_robot('presežena razdalja brez zaznave črte v lijaku')
+                return
+
+            if traveled < length:
+                return
+
+            # Fizični RFID tag ima prednost; če ga zgrešimo za > 0.15 m, se ustavimo
+            if goal_id in PHYSICAL_TAGS:
+                if traveled > length + 0.15:
+                    stop_robot(f'zgrešen fizični tag {goal_id}')
+                return
+
+            # Virtualno vozlišče doseženo po razdalji -> naslednja akcija
+            seg_start_dist += length
+            if action_idx + 1 >= len(actions):
+                stop_robot(f'virtualni cilj {goal_id} dosežen')
+                return
+            action_idx += 1
+            next_name, next_start, next_goal, _ = actions[action_idx]
+            set_side(next_name)
+            print(f'Virtualno vozlišče {next_start} -> {next_goal} ({next_name})')
+
+    # -------------------------------------------------------------------------
+    # VOŽNJA ČEZ OBMOČJE BREZ ČRTE PROTI LIJAKU (Naloga 4 - Kalman)
+    # -------------------------------------------------------------------------
+    def drive_gap_to_funnel(msg, now):
+        nonlocal action_idx, seg_start_dist, prev_edge
+        name, start_id, goal_id, length = actions[action_idx]
+        traveled = 0.0 if (last_dist is None or seg_start_dist is None) else (last_dist - seg_start_dist)
+
+        # POPRAVEK: v lijaku preklopimo šele, ko je viden PRAVI rob za naslednjo akcijo
+        # (z leve 137->142->105 je to 'left', z desne 132->143->105 pa 'right').
+        # Tako se robot ne ustavi, če bi na skrajnem robu senzorja najprej videl le napačen rob.
+        next_side = actions[action_idx + 1][0] if action_idx + 1 < len(actions) else None
+        if next_side == 'left':
+            target_edge_visible = not isnan(msg.line.left)
+        elif next_side == 'right':
+            target_edge_visible = not isnan(msg.line.right)
+        else:
+            target_edge_visible = (not isnan(msg.line.left)) or (not isnan(msg.line.right))
+
+        if traveled >= GAP_MIN_DIST and target_edge_visible:
+            print(f'Črta zaznana v lijaku pri vozlišču {goal_id} (rob={next_side})! Preklop na sledenje črti.')
+            seg_start_dist = last_dist
+            if action_idx + 1 >= len(actions):
+                stop_robot(f'cilj {goal_id} dosežen')
+                return 0.0, 0.0
+            action_idx += 1
+            next_name = actions[action_idx][0]
+            set_side(next_name)
+            prev_edge = None
+            return V_MIN, 0.0
+
+        # Preverimo, ali imamo svežo oceno iz Kalmanovega filtra
+        if estimate is None or estimate_time is None or (now - estimate_time) > ESTIMATE_TIMEOUT:
+            return 0.0, 0.0
+
+        # Ciljna točka: vhod v lijak (goal_id = 142 ali 143), rahlo usmerjeno proti 105
+        gx, gy = tag_poses[goal_id][:2]
+        if 105 in tag_poses:
+            tx = 0.7 * gx + 0.3 * tag_poses[105][0]
+            ty = 0.7 * gy + 0.3 * tag_poses[105][1]
+        else:
+            tx, ty = gx, gy
+
+        x, y, phi = estimate
+        gamma = msg.line.heading if isfinite(msg.line.heading) else 0.0
+
+        # Položaj sprednje osi robota
+        xf = x + D * cos(phi)
+        yf = y + D * sin(phi)
+
+        # Kot proti lijaku in odklon smeri sprednjega kolesa
+        target_angle = atan2(ty - yf, tx - xf)
+        alpha = wrap_to_pi(target_angle - (phi + gamma))
+
+        w = max(-W_GAP_MAX, min(W_GAP_MAX, K_GAP * alpha))
+        v = V_GAP * max(0.25, cos(alpha))
+        return v, w
+
+    # -------------------------------------------------------------------------
+    # GLAVNA ZANKA SENZORJA ČRTE (/line)
+    # -------------------------------------------------------------------------
+    def handle_line(msg):
+        nonlocal prev_edge, prev_time, last_dist
+        now = monotonic()
+
+        if isfinite(msg.line.distance):
+            last_dist = msg.line.distance
+
+        if USE_PATH_PLANNING and not route_active:
+            send_cmd(0.0, 0.0)
+            return
+
+        if USE_PATH_PLANNING:
+            advance_virtual_nodes(last_dist)
+            if not route_active:
+                return
+
+            # Če smo na odseku brez črte (132->143 ali 137->142), prevzame Kalman
+            if USE_KALMAN_GAP and actions[action_idx][1] in NO_LINE_GAPS:
+                v, w = drive_gap_to_funnel(msg, now)
+                send_cmd(v, w)
+                return
+
+        # --- Sledenje črti (PD regulator + upočasnjevanje v ovinkih) ---
+        left, right = msg.line.left, msg.line.right
+        if side == 'left':
+            edge, offset = left, OFFSET_LEFT
+        elif side == 'right':
+            edge, offset = right, OFFSET_RIGHT
+        else:
+            # 'straight': povprečje obeh robov, če sta vidna
+            errs = []
+            if not isnan(left):
+                errs.append(left - OFFSET_LEFT)
+            if not isnan(right):
+                errs.append(right - OFFSET_RIGHT)
+            edge = sum(errs) / len(errs) if errs else float('nan')
+            offset = 0.0
+
+        if isnan(edge):
+            prev_edge = None
+            prev_time = None
+            send_cmd(0.0, 0.0)
+            return
+
+        dt = 0.02 if prev_time is None else max(0.005, min(0.1, now - prev_time))
+        error = edge - offset
+        d_edge = 0.0 if prev_edge is None else (edge - prev_edge) / dt
+
+        w = max(-W_MAX, min(W_MAX, KP * error + KD * d_edge))
+        # Upočasnjevanje v ovinkih, da robota pri večji hitrosti ne vrže s črte
+        v = max(V_MIN, V_REF / (1.0 + K_TURN * abs(w)))
+
+        prev_edge = edge
+        prev_time = now
+        send_cmd(v, w)
+
+    # -------------------------------------------------------------------------
+    # NAROČNINE NA ROS TEME
+    # -------------------------------------------------------------------------
+    node.create_subscription(LineStamped, 'line', handle_line, qos_sensor)
+    if USE_PATH_PLANNING:
         node.create_subscription(TagStamped, 'tag', handle_tag, qos_event)
         node.create_subscription(ActionsStamped, 'path_actions', handle_actions, qos_actions)
+    if USE_KALMAN_GAP:
         node.create_subscription(Odometry, 'estimate', handle_estimate, qos_sensor)
-        node.create_subscription(PoseStamped, 'point_goal', handle_point_goal, qos_event)
-        node.create_timer(0.05, handle_line_timeout)
-        print('CONTROL LINE: cakam na pot z zemljevida ali point_goal.')
+
+    mode_str = (
+        'Naloga 2 (samo sledenje črti)' if not USE_PATH_PLANNING else
+        'Naloga 4 (pot + RFID + Kalman čez luknjo)' if USE_KALMAN_GAP else
+        'Naloga 3 (pot + RFID, brez Kalmana)'
+    )
+    print(f'CONTROL LINE zagnan -> {mode_str}')
+
+    try:
         rclpy.spin(node)
     except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
-        if pub_cmd_vel is not None and rclpy.ok():
-            publish()
+        if rclpy.ok():
+            send_cmd(0.0, 0.0)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
